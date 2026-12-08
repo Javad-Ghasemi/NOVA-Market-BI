@@ -2,6 +2,8 @@
 
 This runbook contains the main development, execution, validation, troubleshooting, and Git commands used in the NOVA Market BI project.
 
+**Current checkpoint (2026-12-08):** Warehouse runtime and centralized DQ PASS; local Power BI semantic model in progress. For an existing populated database, start with the [read-only checkpoint](Warehouse-Validation-2026-12-08.md), not the destructive setup/reset steps below. See section 50 for continuation.
+
 ---
 
 ## 1. Project Root
@@ -2680,11 +2682,11 @@ dq.usp_ValidateDimProduct
 Creation scripts:
 
 ```text
-02-SQL/04-DQ/024-Create-usp-Validate-DimGeography.sql
-02-SQL/04-DQ/025-Create-usp-Validate-DimCustomer.sql
-02-SQL/04-DQ/026-Create-usp-Validate-DimSeller.sql
-02-SQL/04-DQ/027-Create-usp-Validate-DimProductCategory.sql
-02-SQL/04-DQ/028-Create-usp-Validate-DimProduct.sql
+02-SQL/04-DQ/00-Procedures/001-Create-usp-Validate-DimGeography.sql
+02-SQL/04-DQ/00-Procedures/002-Create-usp-Validate-DimCustomer.sql
+02-SQL/04-DQ/00-Procedures/003-Create-usp-Validate-DimSeller.sql
+02-SQL/04-DQ/00-Procedures/004-Create-usp-Validate-DimProductCategory.sql
+02-SQL/04-DQ/00-Procedures/005-Create-usp-Validate-DimProduct.sql
 ```
 
 ### Fact DQ procedures
@@ -2701,10 +2703,10 @@ dq.usp_ValidateFactReview
 Creation scripts:
 
 ```text
-02-SQL/04-DQ/029-Create-usp-Validate-FactOrder.sql
-02-SQL/04-DQ/030-Create-usp-Validate-FactOrderItem.sql
-02-SQL/04-DQ/031-Create-usp-Validate-FactPayment.sql
-02-SQL/04-DQ/032-Create-usp-Validate-FactReview.sql
+02-SQL/04-DQ/00-Procedures/006-Create-usp-Validate-FactOrder.sql
+02-SQL/04-DQ/00-Procedures/007-Create-usp-Validate-FactOrderItem.sql
+02-SQL/04-DQ/00-Procedures/008-Create-usp-Validate-FactPayment.sql
+02-SQL/04-DQ/00-Procedures/009-Create-usp-Validate-FactReview.sql
 ```
 
 ### Warehouse DQ orchestrator
@@ -2718,7 +2720,7 @@ dq.usp_ValidateWarehouse
 Creation script:
 
 ```text
-02-SQL/04-DQ/033-Create-usp-Validate-Warehouse.sql
+02-SQL/04-DQ/00-Procedures/010-Create-usp-Validate-Warehouse.sql
 ```
 
 It executes all nine DQ procedures in dependency order:
@@ -3629,7 +3631,7 @@ to
 
 Do not artificially expand the source to five years.
 
-Jalali date attributes may later be added to `DimDate` without changing source dates.
+Jalali date attributes are implemented in `DimDate` without changing source dates.
 
 ---
 
@@ -3729,3 +3731,54 @@ Important for project maintenance
 
 Do not add temporary commands containing secrets.
 
+---
+
+## 50. Runtime Reconciliation and BI Handoff (2026-12-08)
+
+**NOVA-A01: PASS.** The owner ran the read-only inventory at 15:25:13 +03:30 and centralized DQ at 15:29:10 +03:30 on SQL Server 16.0.1000.6 Developer Edition (64-bit), database `NOVA_Market`. All nine loaded-table row counts matched, all ten DQ procedures were present, all nine child procedures passed, and both directional comparison counts were zero for all nine tables. Static DimDate was checked separately (1,828 rows including one Unknown, 1,827 distinct continuous non-null dates). See the [dated evidence and exact read-only commands](Warehouse-Validation-2026-12-08.md).
+
+For an already-populated warehouse, do not reset or rerun SSIS merely to resume BI work. Ensure no concurrent ETL is changing the data and run:
+
+```sql
+USE NOVA_Market;
+GO
+EXEC dq.usp_ValidateWarehouse;
+GO
+```
+
+Expected final message:
+
+```text
+WAREHOUSE DATA QUALITY VALIDATION PASSED.
+```
+
+This procedure validates the nine loaded tables; check DimDate separately using the dated evidence query. The 2026-12-08 check does not establish a fresh SSIS master rerun, deployed source hash equality or disaster recovery. Historical full-refresh and restartability results remain separate.
+
+### Git and the local Power BI file
+
+Local technical baseline was `34fe036`; `git fetch origin` showed remote documentation commit `50df254` and a fast-forwardable local branch. To synchronize later documentation-only updates:
+
+```powershell
+git fetch origin
+git log HEAD..origin/main --oneline
+git diff --name-status HEAD origin/main
+git pull --ff-only origin main
+git status
+```
+
+Review the remote changes before pulling. The untracked file `05-PowerBI/PBI_NOVA_V1.pbix` is local work in progress. Back it up outside the repository if needed. Do not use `git add .` or commit an imported PBIX before reviewing its data exposure, size and release strategy. Prefer explicit file staging. Do not delete the file or use a destructive Git reset.
+
+### Next work: Semantic Model Hardening
+
+- Open the existing PBIX instead of rebuilding it. Prior owner confirmations: ten DWH tables imported; main relationships and date roles created. Current model contents have not been independently inspected.
+- Inspect Model view and Manage relationships, especially role-playing geography. Keep single-direction dimension-to-fact filtering and avoid ambiguous paths. Purchase date is the shared active date role; alternate fact date roles were reported inactive.
+- Resolve `DateKey = 0 / DateValue = NULL` in the semantic layer before marking a date table; preserve the SQL Unknown member. Verify coverage and filtering after any change.
+- Define explicit filter scope by fact, including a consistent order-status slicing policy. Product and seller currently relate to item grain, not automatically to payment/review/order grain.
+- Finalize KPI contracts (source, grain, status inclusion, event date, BRL, denominator, validation SQL) before creating DAX. Use the dated financial baseline for unfiltered reconciliation.
+- Review publication and version-control strategy for the BI model before sharing any data-bearing artifact.
+
+### Remaining release gates
+
+The full-refresh design is retained. Fix SSIS connection parameterization and Python path portability before environment migration; introduce proportionate regression checks, run evidence, batch/recovery safeguards and a second complete refresh test before unattended operation. Validate hosting, licensing, authentication and data exposure before publication. Do not assume Power BI Report Server is available or suitable for anonymous embedding without verification.
+
+The [Trello roadmap](https://trello.com/b/Tyl4IcW2/nova-market-bi-project-roadmap-audit) tracks open work. Update the runbook and dated evidence after each verified milestone; distinguish implemented code, owner-reported runtime results and independently inspected artifacts.

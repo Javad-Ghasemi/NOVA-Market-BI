@@ -7,6 +7,8 @@
 
 > **Evidence rule:** A committed script is evidence of implementation, not necessarily execution. Runbook execution results are marked **reported** until reproduced against a live environment. This was a **static repository review**, not an independent SQL Server, SSIS, or Power BI execution. The review included a full file-path inventory and manual inspection of the architecture, scripts, ETL configuration, data loader, validations, and runbook; it was not an exhaustive line-by-line proof of every script.
 
+> **Follow-up, 2026-12-08:** The original static audit below is retained as a historical snapshot. Its outstanding findings and statuses are superseded where applicable by section 8 and the [owner-executed runtime evidence](Warehouse-Validation-2026-12-08.md). The local Power BI file is confirmed but not inspected or committed.
+
 ## 1. Architecture decision log
 
 - Real source: Brazilian E-Commerce Public Dataset by Olist (nine source CSV datasets).
@@ -166,3 +168,25 @@ A destructive full refresh is **not** the next action. Reconcile what already ex
 - No dashboard screens exist in the tracked tree to support a UX/accessibility visual audit.
 - Product Design visual audit should be performed separately when a concrete dashboard/prototype exists, using a supported design workspace.
 - No functional code or data was modified by this audit. Findings are documented for controlled, stepwise implementation.
+
+## 8. Runtime reconciliation and revised delivery checkpoints — 2026-12-08
+
+**Repository reconciliation:** Remote main at `50df254e5994d5d5e5c95409b8f43b7104e808f1` contained the historical audit only beyond technical baseline `34fe0360c0089d566ffd5bc7a023bb6eb4ff20dd`. The owner confirmed this with `git fetch origin`. The local branch was fast-forwardable; no tracked local changes were reported. The PBIX remains untracked. The follow-up documentation changes do not modify executable SQL, Python or SSIS.
+
+**Runtime evidence:** Owner-executed inventory and DQ on 2026-12-08 completed successfully. Nine table counts match; all ten DQ procedures exist; nine of nine child procedures passed; every bidirectional comparison count was zero. DimDate has one Unknown and 1,827 continuous unique non-null dates. See [Warehouse-Validation-2026-12-08.md](Warehouse-Validation-2026-12-08.md) for timestamps, environment, counts, financial baseline, reproduction and caveats.
+
+| Card | Revised disposition |
+|---|---|
+| NOVA-A01 | PASS — owner-executed runtime baseline and DQ, Git divergence understood. No reset/reload. |
+| NOVA-R01 | Historical SSIS evidence retained; no new full master execution or second full rerun. |
+| NOVA-H06 | Existing local `05-PowerBI/PBI_NOVA_V1.pbix` confirmed; prior Import and main/date relationships reported completed. Geography-role separation not confirmed. |
+| NOVA-A03 | README status and obsolete DQ procedure paths corrected in follow-up documentation; full fresh-clone deployment documentation remains to be verified. |
+| NOVA-A07 | Open; semantic model and KPI contracts are the next delivery gates. |
+| NOVA-A08 | Open; existing local BI model is in progress, not a completed or published deliverable. |
+| NOVA-A02/A04/A05/A06 | Open; proportionate portability, regression, batch/recovery evidence and safe deployment before release. Not prerequisites to continuing local model inspection. |
+
+**Revised execution order:** (1) runtime reconciliation — complete; (2) inspect and harden existing BI model (geography paths, date roles and Unknown date, filter scope/status); (3) KPI contract and SQL/DAX reconciliation; (4) report design and implementation; (5) documentation and regression validation; (6) production portability and operational safeguards; (7) licensed, secure deployment and portfolio delivery. Retain the full-refresh rationale and do not introduce incremental ETL or a separate OLAP system without new requirements.
+
+**Evidence boundaries:** These results are transcribed from owner-provided SSMS output, not a direct connector to the user's SQL Server. PBIX content, current installed procedure hashes, clean-clone reproducibility and production deployment remain unverified. Do not treat the initial static audit's “not yet source-controlled” statement as absence of local work.
+
+[Trello roadmap](https://trello.com/b/Tyl4IcW2/nova-market-bi-project-roadmap-audit).
